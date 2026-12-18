@@ -11,7 +11,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   return <main className="shell">
     <h1 className="detail-title">Встреча</h1>
     <div className="panel result"><MeetingResult result={meeting.result} meetingId={id} /></div>
-    <section className="panel result" aria-labelledby="transcript-title">
+    <section id="transcript" className="panel result" aria-labelledby="transcript-title">
       <h2 id="transcript-title">Исходная расшифровка</h2>
       <p className="transcript-text">{meeting.transcript}</p>
     </section>

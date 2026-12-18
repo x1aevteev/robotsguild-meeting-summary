@@ -9,10 +9,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const meeting = owner ? readMeeting(owner, id) : null
   const item = /^[1-9][0-9]*$/.test(task) ? meeting?.result.tasks[Number(task) - 1] : null
   if (!meeting || !item) notFound()
+  const position = Number(task)
+  const count = meeting.result.tasks.length
+  const meetingUrl = '/meetings/' + id
   return <main className="shell">
-    <Link className="task-link" href={'/meetings/' + id}>← К встрече</Link>
+    <Link className="task-link" href={meetingUrl}>← К встрече</Link>
     <div className="panel result">
-      <h2>Задача {task}</h2>
+      <h2>Задача {position} из {count}</h2>
       <h1 className="detail-title">{item.task}</h1>
       <dl className="task-meta">
         <div><dt>Ответственный</dt><dd>{item.owner ?? 'Не указан'}</dd></div>
@@ -22,6 +25,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <section className="panel result" aria-labelledby="task-context">
       <h2 id="task-context">Контекст встречи</h2>
       <p className="transcript-text">{meeting.result.summary}</p>
+      <Link className="task-link transcript-link" href={meetingUrl + '#transcript'}>Открыть исходную расшифровку ↗</Link>
     </section>
+    {count > 1 && <nav className="task-pager" aria-label="Навигация по задачам">
+      {position > 1 && <Link className="task-link" href={meetingUrl + '/tasks/' + (position - 1)}>← Предыдущая задача</Link>}
+      {position < count && <Link className="task-link" href={meetingUrl + '/tasks/' + (position + 1)}>Следующая задача →</Link>}
+    </nav>}
   </main>
 }
