@@ -1,19 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { EXAMPLE, isRecord, isSummary, MAX_TRANSCRIPT_LENGTH, validateTranscript } from '../lib/summary'
 import type { Summary } from '../lib/summary'
+import MeetingResult from './meeting-result'
 
-type State = { phase: 'idle' | 'loading' } | { phase: 'error'; message: string } | { phase: 'done'; result: Summary }
-type Meeting = { id: string; created: number; title: string; taskCount: number }
-
-async function loadHistory(): Promise<Meeting[]> {
-  const response = await fetch('/api/history', { cache: 'no-store' })
-  if (!response.ok) throw new Error('history')
-  return response.json()
-}
-
+type State = { phase: 'idle' | 'loading' } | { phase: 'error'; message: string } | { phase: 'done'; result: Summary; meetingId?: string }
 export default function Home() {
   const [transcript, setTranscript] = useState('')
   const [state, setState] = useState<State>({ phase: 'idle' })
@@ -21,44 +14,14 @@ export default function Home() {
   const [processingStage, setProcessingStage] = useState<'send' | 'model'>('send')
   const field = useRef<HTMLTextAreaElement>(null)
   const pending = useRef(false)
-  const [history, setHistory] = useState<Meeting[]>([])
-  const [historyError, setHistoryError] = useState('')
-  const [opening, setOpening] = useState(false)
-  const [activeMeeting, setActiveMeeting] = useState<string | null>(null)
   const loading = state.phase === 'loading'
 
-  useEffect(() => {
-    let active = true
-    loadHistory().then(items => { if (active) setHistory(items) })
-      .catch(() => { if (active) setHistoryError('Не удалось загрузить историю.') })
-    return () => { active = false }
-  }, [])
-
-  function showResult(result: Summary) {
-    setState({ phase: 'done', result })
-    setHistoryError('')
-    void loadHistory().then(setHistory).catch(() => setHistoryError('Не удалось обновить историю.'))
-  }
-
-  async function openMeeting(id: string) {
-    setOpening(true)
-    setHistoryError('')
-    try {
-      const response = await fetch('/api/history?id=' + encodeURIComponent(id), { cache: 'no-store' })
-      const item: unknown = await response.json()
-      if (!response.ok || !isRecord(item) || typeof item.transcript !== 'string' || !isSummary(item.result)) throw new Error('history')
-      setActiveMeeting(id)
-      setTranscript(item.transcript)
-      setInputError(null)
-      setState({ phase: 'done', result: item.result })
-      field.current?.focus()
-    } catch {
-      setHistoryError('Не удалось открыть встречу. Попробуйте ещё раз.')
-    } finally { setOpening(false) }
+  function showResult(result: Summary, meetingId?: string) {
+    setState({ phase: 'done', result, meetingId })
+    window.dispatchEvent(new Event('brief:history'))
   }
 
   function update(text: string) {
-    setActiveMeeting(null)
     setTranscript(text)
     setInputError(null)
     setState({ phase: 'idle' })
@@ -66,7 +29,7 @@ export default function Home() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending.current || opening) return
+    if (pending.current) return
     const invalid = validateTranscript(transcript)
     if (invalid) {
       setInputError(invalid)
@@ -75,7 +38,6 @@ export default function Home() {
     }
 
     pending.current = true
-    setActiveMeeting(null)
     setInputError(null)
     setProcessingStage('send')
     setState({ phase: 'loading' })
@@ -101,7 +63,7 @@ export default function Home() {
               if (!isRecord(event)) continue
               if (event.stage === 'model') setProcessingStage('model')
               if (event.stage === 'ready' && isSummary(event.result)) {
-                showResult(event.result)
+                showResult(event.result, typeof event.meetingId === 'string' ? event.meetingId : undefined)
                 return
               }
               if (event.stage === 'error' && typeof event.message === 'string') {
@@ -138,7 +100,6 @@ export default function Home() {
 
   return (
     <main className="shell">
-      <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>Бриф</div>
       <header className="hero">
         <h1>Встреча в двух словах.</h1>
         <p>Из расшифровки — в договорённости и задачи.</p>
@@ -147,7 +108,7 @@ export default function Home() {
       <form className="panel editor" onSubmit={submit}>
         <div className="form-heading">
           <label htmlFor="transcript">Текст встречи</label>
-          <button type="button" className="secondary" disabled={loading || opening} onClick={() => {
+          <button type="button" className="secondary" disabled={loading} onClick={() => {
             update(EXAMPLE)
             field.current?.focus()
           }}>Вставить пример</button>
@@ -156,9 +117,9 @@ export default function Home() {
           ref={field}
           id="transcript"
           value={transcript}
-          readOnly={loading || opening}
+          readOnly={loading}
           aria-invalid={Boolean(inputError)}
-          aria-describedby={inputError ? 'input-error limit privacy' : 'limit privacy'}
+          aria-describedby={inputError ? 'input-error limit' : 'limit'}
           placeholder="Вставьте расшифровку встречи…"
           onChange={event => update(event.target.value)}
         />
@@ -167,12 +128,11 @@ export default function Home() {
           <span id="limit" className={transcript.length > MAX_TRANSCRIPT_LENGTH ? 'over-limit' : ''}>
             {transcript.length.toLocaleString('ru-RU')} / 16 000
           </span>
-          <button type="submit" className="primary" disabled={loading || opening}>
+          <button type="submit" className="primary" disabled={loading}>
             {loading ? 'Готовим резюме…' : state.phase === 'error' ? 'Повторить запрос' : 'Получить резюме'}
             {!loading && <span aria-hidden="true">↗</span>}
           </button>
         </div>
-        <p id="privacy" className="privacy">Текст передаётся внешнему провайдеру. Успешные обработки сохраняются в истории, доступной в этом браузере.</p>
       </form>
 
       <div className="panel result" role="region" aria-label="Результат встречи" aria-live="polite">
@@ -186,41 +146,8 @@ export default function Home() {
           </ol>
         </div>}
         {state.phase === 'error' && <p role="alert" className="error">{state.message} Введённый текст остался в поле.</p>}
-        {state.phase === 'done' && <div className="result-content">
-          <section aria-labelledby="summary-heading">
-            <h2 id="summary-heading">Резюме встречи</h2>
-            <p className="headline">{state.result.summary}</p>
-          </section>
-          <section aria-labelledby="tasks-heading">
-            <h2 id="tasks-heading">Задачи{state.result.tasks.length > 0 && ` · ${state.result.tasks.length}`}</h2>
-            {state.result.tasks.length === 0 ? <p className="status">На встрече не зафиксировали задач.</p> :
-              <ol className="tasks">{state.result.tasks.map(({ task, owner, deadline }, index) =>
-                <li key={index}>
-                  <span>{task}</span>
-                  {(owner || deadline) && <div className="task-details">
-                    {owner && <span className="chip"><span className="sr-only">Ответственный: </span>{owner}</span>}
-                    {deadline && <span className="chip">Срок: {deadline}</span>}
-                  </div>}
-                </li>
-              )}</ol>}
-          </section>
-        </div>}
+        {state.phase === 'done' && <MeetingResult result={state.result} meetingId={state.meetingId} />}
       </div>
-      <section className="panel result" aria-labelledby="history-heading">
-        <h2 id="history-heading">История встреч</h2>
-        {historyError && <p className="error" role="alert">{historyError}</p>}
-        {!history.length && !historyError && <p className="status">Обработанные встречи появятся здесь.</p>}
-        {!!history.length && <ul className="meeting-history">{history.map(item => (
-          <li key={item.id}>
-            <button type="button" className="secondary" disabled={loading || opening}
-              aria-current={activeMeeting === item.id ? 'true' : undefined}
-              onClick={() => void openMeeting(item.id)}>
-              <span>{item.title}</span>
-              <small>{new Date(item.created).toLocaleString('ru-RU')} · Задач: {item.taskCount}</small>
-            </button>
-          </li>
-        ))}</ul>}
-      </section>
     </main>
   )
 }

@@ -8,6 +8,10 @@ export const historyCookie = 'brief_history'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 let db: DatabaseSync | undefined
 
+export function validOwner(value: string | undefined) {
+  return value && uuid.test(value) ? value : null
+}
+
 function database() {
   if (db) return db
   const target = process.env.HISTORY_DB_PATH || 'data/history.sqlite'
@@ -30,12 +34,14 @@ export function ownerFrom(request: Request) {
   const cookie = (request.headers.get('cookie') || '').split(';')
     .map(part => part.trim()).find(part => part.startsWith(historyCookie + '='))
   const value = cookie?.slice(historyCookie.length + 1)
-  return value && uuid.test(value) ? value : null
+  return validOwner(value)
 }
 
 export function saveMeeting(owner: string, transcript: string, result: Summary) {
+  const id = randomUUID()
   database().prepare('INSERT INTO meetings VALUES (?, ?, ?, ?, ?, ?)')
-    .run(randomUUID(), owner, Date.now(), transcript, result.summary, JSON.stringify(result.tasks))
+    .run(id, owner, Date.now(), transcript, result.summary, JSON.stringify(result.tasks))
+  return id
 }
 
 export function listMeetings(owner: string) {
@@ -48,5 +54,5 @@ export function readMeeting(owner: string, id: string) {
   if (!uuid.test(id)) return null
   const row = database().prepare('SELECT transcript, summary, tasks FROM meetings WHERE owner = ? AND id = ?')
     .get(owner, id)
-  return row ? { transcript: row.transcript, result: { summary: row.summary, tasks: JSON.parse(String(row.tasks)) } } : null
+  return row ? { transcript: String(row.transcript), result: { summary: String(row.summary), tasks: JSON.parse(String(row.tasks)) } as Summary } : null
 }
