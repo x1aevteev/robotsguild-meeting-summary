@@ -1,0 +1,9 @@
+/PLAN.md
+/node_modules/
+/.next/
+.env*
+!.env.example
+/playwright-report/
+/test-results/
+/next-env.d.ts
+/*.tsbuildinfo
