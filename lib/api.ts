@@ -62,6 +62,7 @@ export function createHandler({
   run = summarize as (transcript: string, key: string) => Promise<Summary>,
   limit = createLimiter(),
   trustedProxy = () => process.env.TRUST_PROXY_IP === '1',
+  save = (_text: string, _result: Summary) => {},
 } = {}) {
   return async function post(request: Request) {
     if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -94,6 +95,7 @@ export function createHandler({
           emit({ stage: 'model' })
           try {
             const result = await run(transcript.trim(), key)
+            save(transcript, result)
             emit({ stage: 'ready', result })
           } catch (error) {
             emit({ stage: 'error', message: error instanceof ProviderError && error.kind === 'timeout'
@@ -112,7 +114,9 @@ export function createHandler({
       } })
     }
     try {
-      return json(await run(transcript.trim(), key), 200)
+      const result = await run(transcript.trim(), key)
+      save(transcript, result)
+      return json(result, 200)
     } catch (error) {
       if (error instanceof ProviderError && error.kind === 'timeout') {
         return json({ message: 'Обработка заняла слишком много времени. Попробуйте ещё раз.' }, 504)
