@@ -3,10 +3,13 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Summary } from './summary.ts'
+import { demoMeetings } from './demo-meetings.ts'
 
 export const historyCookie = 'brief_history'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 let db: DatabaseSync | undefined
+const demoOwner = 'public-demo'
+let demosSeeded = false
 
 export function validOwner(value: string | undefined) {
   return value && uuid.test(value) ? value : null
@@ -50,9 +53,20 @@ export function listMeetings(owner: string) {
     ORDER BY created DESC, rowid DESC LIMIT 50`).all(owner)
 }
 
-export function readMeeting(owner: string, id: string) {
+export function listDemoMeetings() {
+  const insert = demosSeeded ? undefined : database().prepare('INSERT OR IGNORE INTO meetings VALUES (?, ?, ?, ?, ?, ?)')
+  const rows = demoMeetings.map(({ title, transcript, result }, index) => {
+    const id = 'd0000000-0000-4000-8000-' + String(index + 1).padStart(12, '0')
+    insert?.run(id, demoOwner, 0, transcript, result.summary, JSON.stringify(result.tasks))
+    return { id, title, created: 0, taskCount: result.tasks.length, demo: true }
+  })
+  demosSeeded = true
+  return rows
+}
+
+export function readMeeting(owner: string | null, id: string) {
   if (!uuid.test(id)) return null
-  const row = database().prepare('SELECT transcript, summary, tasks FROM meetings WHERE owner = ? AND id = ?')
-    .get(owner, id)
+  const row = database().prepare('SELECT transcript, summary, tasks FROM meetings WHERE id = ? AND (owner = ? OR owner = ?)')
+    .get(id, owner, demoOwner)
   return row ? { transcript: String(row.transcript), result: { summary: String(row.summary), tasks: JSON.parse(String(row.tasks)) } as Summary } : null
 }

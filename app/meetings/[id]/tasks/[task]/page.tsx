@@ -6,7 +6,7 @@ import { historyCookie, readMeeting, validOwner } from '../../../../../lib/histo
 export default async function TaskPage({ params }: { params: Promise<{ id: string; task: string }> }) {
   const { id, task } = await params
   const owner = validOwner((await cookies()).get(historyCookie)?.value)
-  const meeting = owner ? readMeeting(owner, id) : null
+  const meeting = readMeeting(owner, id)
   const item = /^[1-9][0-9]*$/.test(task) ? meeting?.result.tasks[Number(task) - 1] : null
   if (!meeting || !item) notFound()
   const position = Number(task)

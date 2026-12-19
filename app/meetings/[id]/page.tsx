@@ -6,7 +6,7 @@ import MeetingResult from '../../meeting-result'
 export default async function MeetingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const owner = validOwner((await cookies()).get(historyCookie)?.value)
-  const meeting = owner ? readMeeting(owner, id) : null
+  const meeting = readMeeting(owner, id)
   if (!meeting) notFound()
   return <main className="shell">
     <h1 className="detail-title">Встреча</h1>

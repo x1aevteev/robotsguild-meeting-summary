@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { listMeetings, ownerFrom, readMeeting, saveMeeting } from '../lib/history.ts'
+import { listDemoMeetings, listMeetings, ownerFrom, readMeeting, saveMeeting } from '../lib/history.ts'
 
 test('SQLite history preserves transcript and tasks and isolates browser owners', () => {
   const owner = randomUUID()
@@ -19,6 +19,11 @@ test('SQLite history preserves transcript and tasks and isolates browser owners'
     assert.deepEqual(readMeeting(owner, String(row.id)), { transcript, result })
     assert.deepEqual(listMeetings(other), [])
     assert.equal(readMeeting(other, String(row.id)), null)
+    const examples = listDemoMeetings()
+    assert.equal(examples.length, 5)
+    assert.deepEqual(listDemoMeetings(), examples)
+    assert.equal(readMeeting(null, examples[0].id)?.result.tasks.length, 2)
+    assert.deepEqual(listMeetings(other), [])
     assert.equal(ownerFrom(new Request('http://localhost', { headers: { Cookie: 'brief_history=' + owner } })), owner)
   } finally {
     if (oldPath === undefined) delete process.env.HISTORY_DB_PATH
