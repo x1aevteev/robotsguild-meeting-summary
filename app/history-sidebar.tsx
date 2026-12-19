@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import DeleteMeetingButton from './delete-meeting-button'
 
 type Meeting = { id: string; created: number; title: string; taskCount: number; demo?: boolean }
 
@@ -31,9 +32,9 @@ export default function HistorySidebar() {
 
   return (
     <aside className="sidebar" data-history-open={historyOpen}>
-      <Link href="/" className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>Бриф<small>Резюме встреч</small></span></Link>
+      <a href="/" className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>Бриф<small>Резюме встреч</small></span></a>
       <div className="sidebar-actions">
-        <Link href="/" className="new-meeting" onClick={() => setHistoryOpen(false)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Новая встреча</Link>
+        <a href="/" className="new-meeting"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Новая встреча</a>
         <button type="button" className="history-toggle" aria-expanded={historyOpen} aria-controls="meeting-navigation"
           onClick={() => setHistoryOpen(value => !value)}>История <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg></button>
       </div>
@@ -48,7 +49,7 @@ export default function HistorySidebar() {
               <span className="history-title">{item.title}</span>
               <small>{!item.demo && `${new Date(item.created).toLocaleDateString('ru-RU')} · `}задач: {item.taskCount}</small>
             </span>
-          </Link></li>
+          </Link><DeleteMeetingButton id={item.id} compact /></li>
         })}</ul>
       </nav>
     </aside>

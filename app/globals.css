@@ -43,6 +43,21 @@ h1, h2, p { margin: 0; }
 .meeting-history a:hover, .meeting-history a[aria-current] { background: var(--soft); }
 .meeting-history a[aria-current] { border-color: var(--focus); }
 .meeting-history small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.meeting-history li { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: start; gap: 2px; }
+.meeting-history a { min-width: 0; }
+.meeting-delete { min-width: 0; }
+.delete-meeting { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: transparent; color: var(--muted); font-size: 13px; }
+.delete-meeting svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.delete-meeting:is(:hover, :focus-visible) { color: var(--error); background: var(--soft); }
+.compact-delete .delete-meeting { width: 36px; padding: 0; }
+.compact-delete { display: contents; }
+.delete-error { display: block; font-size: 12px; }
+.compact-delete .delete-error { grid-column: 1 / -1; padding-inline: 8px; }
+.meeting-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+@media (pointer: coarse) {
+  .meeting-history li { grid-template-columns: minmax(0, 1fr) 44px; }
+  .compact-delete .delete-meeting { width: 44px; }
+}
 .task-link { color: var(--focus); text-underline-offset: .2em; overflow-wrap: anywhere; }
 .detail-title { font-size: clamp(24px, 5vw, 40px); line-height: 1.15; overflow-wrap: anywhere; }
 .transcript-text { white-space: pre-wrap; overflow-wrap: anywhere; }

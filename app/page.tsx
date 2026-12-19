@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { EXAMPLE, isRecord, isSummary, MAX_TRANSCRIPT_LENGTH, validateTranscript } from '../lib/summary'
 import type { Summary } from '../lib/summary'
@@ -15,6 +15,15 @@ export default function Home() {
   const field = useRef<HTMLTextAreaElement>(null)
   const pending = useRef(false)
   const loading = state.phase === 'loading'
+
+  useEffect(() => {
+    function onDelete(event: Event) {
+      const id: unknown = (event as CustomEvent).detail
+      setState(current => current.phase === 'done' && current.meetingId === id ? { phase: 'idle' } : current)
+    }
+    window.addEventListener('brief:deleted', onDelete)
+    return () => window.removeEventListener('brief:deleted', onDelete)
+  }, [])
 
   function showResult(result: Summary, meetingId?: string) {
     setState({ phase: 'done', result, meetingId })

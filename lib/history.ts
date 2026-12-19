@@ -28,6 +28,9 @@ function database() {
       transcript TEXT NOT NULL, summary TEXT NOT NULL, tasks TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS meetings_owner ON meetings (owner, created DESC);
+    CREATE TABLE IF NOT EXISTS hidden_demo_meetings (
+      owner TEXT NOT NULL, meeting_id TEXT NOT NULL, PRIMARY KEY (owner, meeting_id)
+    );
   `)
   db = connection
   return db
@@ -38,6 +41,11 @@ export function ownerFrom(request: Request) {
     .map(part => part.trim()).find(part => part.startsWith(historyCookie + '='))
   const value = cookie?.slice(historyCookie.length + 1)
   return validOwner(value)
+}
+
+export function makeHistoryCookie(request: Request, owner: string) {
+  const secure = new URL(request.url).protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https'
+  return `${historyCookie}=${owner}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? '; Secure' : ''}`
 }
 
 export function saveMeeting(owner: string, transcript: string, result: Summary) {
@@ -53,7 +61,7 @@ export function listMeetings(owner: string) {
     ORDER BY created DESC, rowid DESC LIMIT 50`).all(owner)
 }
 
-export function listDemoMeetings() {
+export function listDemoMeetings(owner?: string | null) {
   const insert = demosSeeded ? undefined : database().prepare('INSERT OR IGNORE INTO meetings VALUES (?, ?, ?, ?, ?, ?)')
   const rows = demoMeetings.map(({ title, transcript, result }, index) => {
     const id = 'd0000000-0000-4000-8000-' + String(index + 1).padStart(12, '0')
@@ -61,12 +69,26 @@ export function listDemoMeetings() {
     return { id, title, created: 0, taskCount: result.tasks.length, demo: true }
   })
   demosSeeded = true
-  return rows
+  if (!owner) return rows
+  const hidden = new Set(database().prepare('SELECT meeting_id FROM hidden_demo_meetings WHERE owner = ?')
+    .all(owner).map(row => row.meeting_id))
+  return rows.filter(row => !hidden.has(row.id))
 }
 
 export function readMeeting(owner: string | null, id: string) {
   if (!uuid.test(id)) return null
-  const row = database().prepare('SELECT transcript, summary, tasks FROM meetings WHERE id = ? AND (owner = ? OR owner = ?)')
-    .get(id, owner, demoOwner)
+  const row = database().prepare(`SELECT transcript, summary, tasks FROM meetings WHERE id = ? AND
+    (owner = ? OR (owner = ? AND NOT EXISTS (
+      SELECT 1 FROM hidden_demo_meetings WHERE owner = ? AND meeting_id = meetings.id
+    )))`).get(id, owner, demoOwner, owner)
   return row ? { transcript: String(row.transcript), result: { summary: String(row.summary), tasks: JSON.parse(String(row.tasks)) } as Summary } : null
+}
+
+export function deleteMeeting(owner: string, id: string) {
+  if (!uuid.test(id)) return false
+  const connection = database()
+  if (connection.prepare('DELETE FROM meetings WHERE id = ? AND owner = ?').run(id, owner).changes) return true
+  if (!connection.prepare('SELECT 1 FROM meetings WHERE id = ? AND owner = ?').get(id, demoOwner)) return false
+  connection.prepare('INSERT OR IGNORE INTO hidden_demo_meetings VALUES (?, ?)').run(owner, id)
+  return true
 }
