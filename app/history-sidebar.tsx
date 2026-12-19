@@ -44,7 +44,10 @@ export default function HistorySidebar() {
           const href = '/meetings/' + item.id
           return <li key={item.id}><Link href={href} onClick={() => setHistoryOpen(false)} aria-current={pathname === href || pathname.startsWith(href + '/') ? 'location' : undefined}>
             <svg className="history-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h6" /></svg>
-            <span className="history-entry"><span className="history-title">{item.title}</span><small>{item.demo ? 'Демо' : new Date(item.created).toLocaleDateString('ru-RU')} · задач: {item.taskCount}</small></span>
+            <span className="history-entry">
+              <span className="history-title">{item.title}</span>
+              <small>{!item.demo && `${new Date(item.created).toLocaleDateString('ru-RU')} · `}задач: {item.taskCount}</small>
+            </span>
           </Link></li>
         })}</ul>
       </nav>
