@@ -77,6 +77,7 @@ export function listDemoMeetings(owner?: string | null) {
 
 export function readMeeting(owner: string | null, id: string) {
   if (!uuid.test(id)) return null
+  if (!demosSeeded) listDemoMeetings()
   const row = database().prepare(`SELECT transcript, summary, tasks FROM meetings WHERE id = ? AND
     (owner = ? OR (owner = ? AND NOT EXISTS (
       SELECT 1 FROM hidden_demo_meetings WHERE owner = ? AND meeting_id = meetings.id
@@ -86,6 +87,7 @@ export function readMeeting(owner: string | null, id: string) {
 
 export function deleteMeeting(owner: string, id: string) {
   if (!uuid.test(id)) return false
+  if (!demosSeeded) listDemoMeetings()
   const connection = database()
   if (connection.prepare('DELETE FROM meetings WHERE id = ? AND owner = ?').run(id, owner).changes) return true
   if (!connection.prepare('SELECT 1 FROM meetings WHERE id = ? AND owner = ?').get(id, demoOwner)) return false
